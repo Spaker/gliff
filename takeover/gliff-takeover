@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# gliff with takeover, between your own computers.
+#   gliff-takeover HOST       log in to HOST's running session
+#   gliff-takeover --install  let other computers log in to this one
+set -euo pipefail
+repo=https://git.sobakka.com/admin/gliff
+tag=takeover-0.5.3
+lib=.local/lib/gliff-takeover
+
+case ${1:-} in
+--install)
+  dir=$HOME/$lib
+  mkdir -p "$dir"
+  token=$(cat ~/.config/replicant-host/token)
+  for f in gliff-server gliff-takeback install-takeback.sh; do
+    printf 'header = "Authorization: token %s"\n' "$token" |
+      curl -fsSL -K - -o "$dir/$f.new" "$repo/releases/download/$tag/$f"
+    chmod 755 "$dir/$f.new"
+    mv "$dir/$f.new" "$dir/$f"
+  done
+  sudo "$dir/install-takeback.sh" "$USER"
+  ;;
+"" | -*)
+  sed -n 2,4p "$0"
+  exit 1
+  ;;
+*)
+  # A relative path: ssh starts in the remote home directory.
+  exec gliff --headless --server-bin "$lib/gliff-server --takeover" "$1"
+  ;;
+esac

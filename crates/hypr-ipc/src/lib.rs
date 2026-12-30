@@ -458,6 +458,8 @@ fn yes() -> bool {
 /// A workspace as a monitor refers to it.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct WorkspaceRef {
+    /// Absent on a disabled monitor's empty workspace (Hyprland 0.57).
+    #[serde(default)]
     pub id: i64,
     #[serde(default)]
     pub name: String,
@@ -783,6 +785,16 @@ mod tests {
                 r#"eval hl.device({ name = "at-keyboard", enabled = false })"#,
             ]
         );
+    }
+
+    #[test]
+    fn parses_a_disabled_monitor_with_no_workspace_id() {
+        let m: Monitor = serde_json::from_str(
+            r#"{"id": 0, "name": "eDP-1", "width": 0, "height": 0, "disabled": true,
+                "activeWorkspace": {"address": "", "type": "", "name": ""}}"#,
+        )
+        .unwrap();
+        assert_eq!(m.active_workspace.id, 0);
     }
 
     #[test]

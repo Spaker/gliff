@@ -800,6 +800,10 @@ impl Session {
             }
             // Handled by the session loop, which owns the covers.
             ClientMsg::Privacy { .. } => {}
+            ClientMsg::Layout { group } => {
+                tracing::debug!(group, "client layout");
+                self.inject(InputCmd::SetLayout(group))
+            }
             ClientMsg::Hello { .. } => anyhow::bail!("unexpected second Hello"),
         }
         Ok(ControlFlow::Continue(()))

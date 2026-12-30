@@ -34,7 +34,7 @@ cat > ~/.local/share/applications/gliff-work.desktop <<APP
 [Desktop Entry]
 Type=Application
 Name=Work computer
-Exec=gliff --headless --server-bin "$server --takeover" work
+Exec=sh -c 'exec "\$HOME/.local/bin/gliff-takeover" work'
 Icon=gliff
 APP
 ssh -o BatchMode=yes work true && echo "OK: the client reaches this computer"

@@ -39,10 +39,13 @@ pub const FEATURES: &[&str] = &[
     FEATURE_CLIENT_REPEAT,
     FEATURE_SCREEN_LOCK,
     FEATURE_PRIVACY,
+    FEATURE_LAYOUT_STATE,
 ];
 
 /// The client sends `ClientMsg::Locks`.
 pub const FEATURE_LOCK_STATE: &str = "lock-state";
+/// The client sends `ClientMsg::Layout`.
+pub const FEATURE_LAYOUT_STATE: &str = "layout-state";
 
 /// Privacy mode: `ClientMsg::Privacy` asks a session on a private screen to
 /// cover the remote's other screens and turn its own input off;
@@ -355,6 +358,16 @@ pub enum ClientMsg {
     Privacy {
         #[n(0)]
         enabled: bool,
+    },
+    /// The client's active XKB layout group (0-based), sent when the active
+    /// layout changes or when keyboard focus enters a session so multi-layout
+    /// keymaps stay in step when switched outside XKB key actions (for example
+    /// `hyprctl switchxkblayout`) or when already non-zero on connect. Only to
+    /// a server that lists [`FEATURE_LAYOUT_STATE`].
+    #[n(27)]
+    Layout {
+        #[n(0)]
+        group: u32,
     },
 }
 
@@ -687,6 +700,7 @@ mod tests {
                 caps: false,
                 num: true,
             },
+            ClientMsg::Layout { group: 1 },
         ];
         for m in msgs {
             let bytes = minicbor::to_vec(&m).unwrap();

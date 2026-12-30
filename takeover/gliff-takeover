@@ -13,7 +13,7 @@ case ${1:-} in
   # The same Gitea token Replicant uses; it never reaches argv.
   git -c credential.helper= -c 'credential.helper=!f(){ echo username=admin; echo "password=$(cat ~/.config/replicant-host/token)"; };f' \
     clone -q --depth 1 -b dist "$repo.git" "$tmp/dist"
-  install -Dm755 -t "$dir" "$tmp/dist/gliff-server" "$tmp/dist/gliff-takeback" "$tmp/dist/install-takeback.sh"
+  install -Dm755 -t "$dir" "$tmp/dist/gliff" "$tmp/dist/gliff-server" "$tmp/dist/gliff-takeback" "$tmp/dist/install-takeback.sh"
   rm -rf "$tmp"
   sudo "$dir/install-takeback.sh" "$USER"
   ;;
@@ -23,6 +23,9 @@ case ${1:-} in
   ;;
 *)
   # A relative path: ssh starts in the remote home directory.
-  exec gliff --headless --server-bin "$lib/gliff-server --takeover" "$1"
+  # Our client passes the keyboard layout too; the packaged one does not.
+  client=$HOME/$lib/gliff
+  [ -x "$client" ] || client=gliff
+  exec "$client" --headless --server-bin "$lib/gliff-server --takeover" "$1"
   ;;
 esac

@@ -19,10 +19,25 @@ def is_press(data):
                for _, _, t, c, v in EVENT.iter_unpack(data[:whole]))
 
 
-def physical_devices():
+def is_local(event):
+    sys_dir = "/sys/class/input/" + event
     # /devices/virtual/input/ is uinput (software). Bluetooth sits under uhid and stays.
-    return [p for p in glob.glob("/dev/input/event*")
-            if "/devices/virtual/input/" not in os.path.realpath("/sys/class/input/" + os.path.basename(p))]
+    if "/devices/virtual/input/" not in os.path.realpath(sys_dir):
+        return True
+    # wayswitch grabs the real keyboard and repeats it on a virtual one.
+    with open(sys_dir + "/device/name") as f:
+        return f.read().startswith("WaySwitch Proxy")
+
+
+def local_devices():
+    found = []
+    for path in glob.glob("/dev/input/event*"):
+        try:
+            if is_local(os.path.basename(path)):
+                found.append(path)
+        except OSError:                 # unplugged meanwhile
+            pass
+    return found
 
 
 def end_sessions(user):
@@ -36,7 +51,7 @@ def main(user):
     fake = []
     signal.signal(signal.SIGUSR1, lambda *_: fake.append(1))
     while True:
-        for p in physical_devices():
+        for p in local_devices():
             if p not in opened.values():
                 try:
                     opened[os.open(p, os.O_RDONLY | os.O_NONBLOCK)] = p

@@ -24,21 +24,7 @@ printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee
 sudo systemctl enable --now sshd
 sudo ufw allow from "$subnet" to any port 22 proto tcp
 
-sudo install -m755 takeover/gliff-takeback /usr/local/bin/gliff-takeback
-sudo tee /etc/systemd/system/gliff-takeback.service >/dev/null <<UNIT
-[Unit]
-Description=End a gliff takeover when someone presses a key here
-
-[Service]
-ExecStart=/usr/local/bin/gliff-takeback $USER
-Restart=always
-RestartSec=2
-
-[Install]
-WantedBy=multi-user.target
-UNIT
-sudo systemctl daemon-reload
-sudo systemctl enable --now gliff-takeback
+sudo takeover/install-takeback.sh "$USER"
 
 # On the client: a host entry and a launcher.
 hostkey=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)

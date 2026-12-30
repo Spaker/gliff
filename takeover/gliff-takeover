@@ -4,20 +4,17 @@
 #   gliff-takeover --install  let other computers log in to this one
 set -euo pipefail
 repo=https://git.sobakka.com/admin/gliff
-tag=takeover-0.5.3
 lib=.local/lib/gliff-takeover
 
 case ${1:-} in
 --install)
   dir=$HOME/$lib
-  mkdir -p "$dir"
-  token=$(cat ~/.config/replicant-host/token)
-  for f in gliff-server gliff-takeback install-takeback.sh; do
-    printf 'header = "Authorization: token %s"\n' "$token" |
-      curl -fsSL -K - -o "$dir/$f.new" "$repo/releases/download/$tag/$f"
-    chmod 755 "$dir/$f.new"
-    mv "$dir/$f.new" "$dir/$f"
-  done
+  tmp=$(mktemp -d)
+  # The same Gitea token Replicant uses; it never reaches argv.
+  git -c credential.helper= -c 'credential.helper=!f(){ echo username=admin; echo "password=$(cat ~/.config/replicant-host/token)"; };f' \
+    clone -q --depth 1 -b dist "$repo.git" "$tmp/dist"
+  install -Dm755 -t "$dir" "$tmp/dist/gliff-server" "$tmp/dist/gliff-takeback" "$tmp/dist/install-takeback.sh"
+  rm -rf "$tmp"
   sudo "$dir/install-takeback.sh" "$USER"
   ;;
 "" | -*)

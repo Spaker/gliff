@@ -10,7 +10,7 @@ Built from omacom/gliff 0.5.3 plus the open pull requests #127, #176 (server
 side) and #58.
 
     cargo build --release -p gliff-server
-    takeover/setup-host.sh CLIENT_SSH_HOST VPN_CONNECTION VPN_SUBNET
+    takeover/setup-host.sh CLIENT_SSH_HOST THIS_ADDRESS CLIENT_SUBNET
 
 On the client, the packaged gliff is enough:
 

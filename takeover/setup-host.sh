@@ -1,17 +1,13 @@
 #!/usr/bin/env bash
 # Make this computer reachable for `gliff` takeover from another one.
-# Usage: takeover/setup-host.sh CLIENT_SSH_HOST VPN_CONNECTION VPN_SUBNET
+# Usage: takeover/setup-host.sh CLIENT_SSH_HOST THIS_ADDRESS CLIENT_SUBNET
 # Run as your user on the computer you connect TO; it asks for sudo itself.
 set -euo pipefail
 [ $# = 3 ] || { sed -n 2,4p "$0"; exit 1; }
-client=$1 vpn=$2 subnet=$3
+client=$1 ip=$2 subnet=$3
 cd "$(dirname "$0")/.."
 server=$HOME/.local/lib/gliff-takeover/gliff-server
 install -Dm755 target/release/gliff-server "$server"
-
-nmcli connection modify "$vpn" connection.autoconnect yes
-nmcli connection up "$vpn"
-ip=$(nmcli -g ipv4.addresses connection show "$vpn" | cut -d/ -f1)
 
 # The client's key, made there if it has none.
 key=$(ssh "$client" 'mkdir -p ~/.ssh; [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519; cat ~/.ssh/id_ed25519.pub')
@@ -19,7 +15,7 @@ mkdir -p ~/.ssh && chmod 700 ~/.ssh
 grep -qxF "$key" ~/.ssh/authorized_keys 2>/dev/null || echo "$key" >> ~/.ssh/authorized_keys
 chmod 600 ~/.ssh/authorized_keys
 
-# Keys only, and only from the VPN.
+# Keys only, and only from the client's subnet.
 printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/10-gliff.conf >/dev/null
 sudo systemctl enable --now sshd
 sudo ufw allow from "$subnet" to any port 22 proto tcp

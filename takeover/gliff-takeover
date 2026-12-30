@@ -13,7 +13,7 @@ case ${1:-} in
   # The same Gitea token Replicant uses; it never reaches argv.
   git -c credential.helper= -c 'credential.helper=!f(){ echo username=admin; echo "password=$(cat ~/.config/replicant-host/token)"; };f' \
     clone -q --depth 1 -b dist "$repo.git" "$tmp/dist"
-  install -Dm755 -t "$dir" "$tmp/dist/gliff" "$tmp/dist/gliff-server" "$tmp/dist/gliff-takeback" "$tmp/dist/install-takeback.sh"
+  install -Dm755 -t "$dir" "$tmp/dist/gliff" "$tmp/dist/gliff-server" "$tmp/dist/gliff-server-takeover" "$tmp/dist/gliff-takeback" "$tmp/dist/install-takeback.sh"
   rm -rf "$tmp"
   sudo "$dir/install-takeback.sh" "$USER"
   ;;

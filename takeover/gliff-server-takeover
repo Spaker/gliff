@@ -1,0 +1,3 @@
+#!/bin/sh
+# For clients that take a server path but no arguments, such as OMARemote.
+exec "$(dirname "$0")/gliff-server" --takeover "$@"

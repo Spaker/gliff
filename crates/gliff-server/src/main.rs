@@ -48,6 +48,17 @@ struct Cli {
     /// window instead of mirroring.
     #[arg(long)]
     headless: bool,
+    /// With --headless: move every workspace onto the headless output while
+    /// the session lasts, so the remote's open windows show in it, and put
+    /// them back on their screens when it ends.
+    #[arg(long, requires = "headless")]
+    move_workspaces: bool,
+    /// Take the desktop over, as a remote desktop login does: a private
+    /// screen with every workspace on it, the other screens black, the local
+    /// keyboard and mouse off, and the screen locked before they come back.
+    /// Overrides --headless and --output.
+    #[arg(long)]
+    takeover: bool,
     /// Hyprland instance signature (default: newest).
     #[arg(long)]
     instance: Option<String>,
@@ -109,7 +120,7 @@ fn main() -> Result<()> {
     let render_node = hypr_capture::render_node_for_target(cli.render_node.as_deref(), &target);
     let cfg = session::Config {
         target,
-        output: if cli.headless {
+        output: if cli.headless || cli.takeover {
             None
         } else {
             Some(cli.output.clone().unwrap_or_else(|| "auto".into()))
@@ -120,6 +131,8 @@ fn main() -> Result<()> {
         video: gliff_sw::VideoMode::resolve(cli.video.as_deref()),
         full_chroma: cli.full_chroma,
         capture: hypr_capture::CaptureMode::resolve(cli.capture.as_deref()),
+        move_workspaces: cli.move_workspaces || cli.takeover,
+        takeover: cli.takeover,
     };
 
     let rt = tokio::runtime::Builder::new_current_thread()

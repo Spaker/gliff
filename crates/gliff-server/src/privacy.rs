@@ -33,16 +33,37 @@ pub struct Privacy {
     thread: Option<std::thread::JoinHandle<()>>,
     input: Option<InputBlock>,
     failures: tokio::sync::mpsc::UnboundedReceiver<String>,
+    lock_first: Option<hypr_ipc::Instance>,
 }
 
 impl Drop for Privacy {
     fn drop(&mut self) {
+        if let Some(instance) = &self.lock_first {
+            lock_and_wait(instance);
+        }
         drop(self.input.take());
         drop(self.stop.take());
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
     }
+}
+
+/// Lock, and wait for the compositor to hold the lock: the lock command
+/// only asks for it.
+fn lock_and_wait(instance: &hypr_ipc::Instance) {
+    crate::session::lock_screen(instance);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while Instant::now() < deadline {
+        if instance
+            .monitors()
+            .is_ok_and(|m| m.iter().any(|m| m.is_locked()))
+        {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    tracing::warn!("the screen did not report a lock in time");
 }
 
 struct Screen {
@@ -130,7 +151,13 @@ impl Privacy {
             thread: Some(thread),
             input: Some(input),
             failures: failed,
+            lock_first: None,
         })
+    }
+
+    /// Have the screen locked before the covers go and the input returns.
+    pub fn lock_before_uncovering(&mut self, instance: hypr_ipc::Instance) {
+        self.lock_first = Some(instance);
     }
 
     /// Wait until a screen can no longer be covered.

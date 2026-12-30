@@ -153,6 +153,10 @@ impl Instance {
         self.request_json("monitors all")
     }
 
+    pub fn workspaces(&self) -> Result<Vec<Workspace>> {
+        self.request_json("workspaces")
+    }
+
     /// Run a dispatcher. A legacy (hyprlang) config takes `dispatch <name>
     /// <args>`; a Lua config reads `dispatch` as `hl.dispatch(...)`, rejects
     /// that form, and takes the `hl.dsp` call in `lua` instead.
@@ -170,6 +174,32 @@ impl Instance {
             }
             other => other,
         }
+    }
+
+    /// Move a workspace, with its windows, onto `monitor`.
+    pub fn move_workspace_to_monitor(&self, workspace: &str, monitor: &str) -> Result<()> {
+        self.dispatcher(
+            &format!("moveworkspacetomonitor {workspace} {monitor}"),
+            &format!(
+                "hl.dsp.workspace.move({{ workspace = {}, monitor = \"{monitor}\" }})",
+                lua_str(workspace)
+            ),
+            || true,
+        )
+    }
+
+    /// Show `workspace` on `monitor`, which it must be on, and focus it.
+    pub fn show_workspace(&self, monitor: &str, workspace: &str) -> Result<()> {
+        self.dispatcher(
+            &format!("focusmonitor {monitor}"),
+            &format!("hl.dsp.focus({{ monitor = \"{monitor}\" }})"),
+            || true,
+        )?;
+        self.dispatcher(
+            &format!("workspace {workspace}"),
+            &format!("hl.dsp.focus({{ workspace = {} }})", lua_str(workspace)),
+            || true,
+        )
     }
 
     /// Switch one monitor's DPMS on or off, leaving the others alone.
@@ -353,6 +383,13 @@ fn lua_string(s: &str) -> String {
     out
 }
 
+/// `s` as a quoted Lua string. A workspace name can hold quotes and
+/// backslashes.
+// ponytail: Rust's string escapes (\", \\, \n, \u{..}) are all valid in Lua 5.3+.
+fn lua_str(s: &str) -> String {
+    format!("{s:?}")
+}
+
 /// Round a mode down until `scale` divides it into whole logical pixels.
 /// Hyprland rejects a scale that leaves a fractional logical size ("Invalid
 /// scale ... failed to find a clean divisor") and falls back to one of its
@@ -396,13 +433,78 @@ pub struct Monitor {
     pub focused: bool,
     #[serde(default)]
     pub disabled: bool,
+    #[serde(default)]
+    pub active_workspace: WorkspaceRef,
     /// False while DPMS has the monitor off; Hyprland does not render it.
     #[serde(default = "yes")]
     pub dpms_status: bool,
+    /// Why no window can be scanned out; `LOCK` while a session lock holds.
+    #[serde(default)]
+    pub solitary_blocked_by: Option<Vec<String>>,
+}
+
+impl Monitor {
+    pub fn is_locked(&self) -> bool {
+        self.solitary_blocked_by
+            .as_ref()
+            .is_some_and(|b| b.iter().any(|r| r == "LOCK"))
+    }
 }
 
 fn yes() -> bool {
     true
+}
+
+/// A workspace as a monitor refers to it.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct WorkspaceRef {
+    pub id: i64,
+    #[serde(default)]
+    pub name: String,
+}
+
+impl WorkspaceRef {
+    pub fn selector(&self) -> String {
+        workspace_selector(self.id, &self.name)
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Workspace {
+    /// Negative for named and special (scratchpad) workspaces. Hyprland
+    /// 0.57 leaves it out for special ones.
+    #[serde(default)]
+    pub id: i64,
+    #[serde(default)]
+    pub name: String,
+    /// The monitor's name.
+    pub monitor: String,
+    #[serde(default)]
+    pub windows: u32,
+}
+
+impl Workspace {
+    /// A scratchpad. Named workspaces have negative IDs too, so only the
+    /// name tells them apart.
+    pub fn is_special(&self) -> bool {
+        // Hyprland names every special workspace `special:<name>`; a regular
+        // named workspace may still start with "special".
+        self.name.starts_with("special:")
+    }
+
+    pub fn selector(&self) -> String {
+        workspace_selector(self.id, &self.name)
+    }
+}
+
+/// How dispatchers address a workspace: by ID, or by name when it is named
+/// and its ID is negative.
+pub fn workspace_selector(id: i64, name: &str) -> String {
+    if id > 0 {
+        id.to_string()
+    } else {
+        format!("name:{name}")
+    }
 }
 
 fn one() -> f32 {

@@ -1,0 +1,58 @@
+#!/usr/bin/python3 -I
+"""A key or button press at this computer ends a `gliff-server --takeover` session.
+
+The server then locks the screen before the monitors and input come back.
+Runs as root to read /dev/input. It reads only whether something was pressed,
+and stores and logs nothing about which key.
+"""
+import glob, os, select, signal, struct, subprocess, sys
+
+EVENT = struct.Struct("llHHi")          # struct input_event
+EV_KEY, PRESS = 1, 1
+POWER_KEYS = {116, 142, 143}            # power, sleep, wakeup
+SERVER = r"^[^ ]*gliff-server .*--takeover( |$)"
+
+
+def is_press(data):
+    whole = len(data) // EVENT.size * EVENT.size
+    return any(t == EV_KEY and v == PRESS and c not in POWER_KEYS
+               for _, _, t, c, v in EVENT.iter_unpack(data[:whole]))
+
+
+def physical_devices():
+    # /devices/virtual/input/ is uinput (software). Bluetooth sits under uhid and stays.
+    return [p for p in glob.glob("/dev/input/event*")
+            if "/devices/virtual/input/" not in os.path.realpath("/sys/class/input/" + os.path.basename(p))]
+
+
+def end_sessions(user):
+    if subprocess.run(["pkill", "-TERM", "-u", user, "-f", SERVER]).returncode == 0:
+        print("local press: ended the remote session", flush=True)
+
+
+def main(user):
+    opened = {}
+    # Test without anyone here: systemctl kill -s USR1 gliff-takeback
+    fake = []
+    signal.signal(signal.SIGUSR1, lambda *_: fake.append(1))
+    while True:
+        for p in physical_devices():
+            if p not in opened.values():
+                try:
+                    opened[os.open(p, os.O_RDONLY | os.O_NONBLOCK)] = p
+                except OSError:
+                    pass
+        pressed = False
+        for fd in select.select(list(opened), [], [], 2)[0]:
+            try:
+                pressed |= is_press(os.read(fd, EVENT.size * 64))
+            except OSError:             # unplugged
+                os.close(fd)
+                del opened[fd]
+        if pressed or fake:
+            fake.clear()
+            end_sessions(user)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])
